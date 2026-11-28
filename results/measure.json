@@ -1,0 +1,172 @@
+[
+  {
+    "question": "How does git rebase differ from git merge?",
+    "without": {
+      "words": 231,
+      "per_sentence": 10.043478260869565,
+      "long_words": 15.584415584415584,
+      "ease": 58.57073969508755,
+      "answer": "Both integrate changes from one branch into another, but they produce different history.\n\n## `git merge`\n\nCreates a new **merge commit** that ties the two branch histories together.\n\n```\nBefore:                    After `git checkout feature && git merge main`:\n      A---B  feature             A---B---M  feature\n     /                          /       /\nC---D---E  main            C---D---E----   main\n```\n\n- **Non-destructive:** existing commits are untouched; their SHAs stay the same.\n- **Preserves true history:** you can see when and where branches diverged and joined.\n- **Downside:** frequent merges add noisy merge commits and make history non-linear.\n\n## `git rebase`\n\n**Replays** your branch's commits on top of another branch, creating new commits.\n\n```\nBefore:                    After `git checkout feature && git rebase main`:\n      A---B  feature                     A'--B'  feature\n     /                                  /\nC---D---E  main            C---D---E  main\n```\n\n- **Rewrites history:** A and B become new commits A' and B' with new SHAs.\n- **Linear history:** looks as if you started your work from the latest `main`.\n- **Downside:** rewriting shared commits breaks other people's copies of the branch.\n\n## Key differences\n\n| | Merge | Rebase |\n|---|---|---|\n| History shape | Non-linear, shows branching | Linear |\n| Existing commits | Unchanged | Rewritten (new SHAs) |\n| Extra commits | Merge commit | None |\n| Conflict resolution | Once, in the merge commit | Possibly per replayed commit |\n| Safe on shared branches | Yes | No (needs force-push) |\n\n## When to use which\n\n- **Rebase** your *local/private* feature branch onto `main` to stay current and keep history clean before opening a PR. `git rebase -i` also lets you squash, reorder, or edit commits.\n- **Merge** when integrating into shared branches like `main`, or whenever others have already pulled the commits.\n\n**Golden rule:** don't rebase commits that have been pushed and that others may have based work on. If you must update a rebased branch on a remote, use `git push --force-with-lease` instead of `--force`. It refuses to overwrite commits you haven't seen."
+    },
+    "with": {
+      "words": 182,
+      "per_sentence": 7.583333333333333,
+      "long_words": 7.6923076923076925,
+      "ease": 81.99945512820516,
+      "answer": "Both put your work from one branch into another, but **merge keeps history as it happened, while rebase rewrites it into one straight line.**\n\nA *branch* is a separate line of work. A *commit* is a saved snapshot of your changes.\n\n**Merge**\n- It joins two branches with a new \"merge commit.\"\n- Your old commits stay exactly as they were.\n- History shows the fork and the join, like a road splitting and meeting again.\n\n**Rebase**\n- It picks up your commits and replays them on top of the other branch.\n- Git makes new copies of your commits, with new IDs.\n- History looks like one straight line, as if you started your work later.\n\n**Example**\n\nYou made commits `C` and `D` on `feature`. Meanwhile, someone added `E` to `main`.\n\n```\nmain:     A---B---E\nfeature:       \\--C---D\n```\n\nAfter `git checkout feature` then `git merge main`:\n\n```\nA---B---E-------M\n     \\         /\n      C-------D\n```\n\nAfter `git checkout feature` then `git rebase main`:\n\n```\nA---B---E---C'---D'\n```\n\n`C'` and `D'` are the new copies of `C` and `D`.\n\n**When to use which**\n- Use **merge** when you want a true record, or when others already have your commits.\n- Use **rebase** to tidy up your own work before sharing it.\n- Don't rebase commits you already pushed and others use. It rewrites history, and their copies will no longer match yours."
+    }
+  },
+  {
+    "question": "What is an API?",
+    "without": {
+      "words": 215,
+      "per_sentence": 12.647058823529411,
+      "long_words": 14.883720930232558,
+      "ease": 57.8512585499316,
+      "answer": "An **API** (Application Programming Interface) is a defined set of rules that lets one piece of software talk to another. It specifies what requests you can make, how to make them, and what you'll get back, without you needing to know how the other side works internally.\n\n**An analogy:** A restaurant menu is an API. You don't go into the kitchen. You order from a fixed list in an expected format, and the kitchen returns a dish. How it's cooked is hidden from you.\n\n**Common kinds:**\n- **Web APIs** (REST, GraphQL, gRPC): a program sends an HTTP request to a server and gets data back, often as JSON. For example, `GET https://api.weather.example/today?city=Lahore` might return `{\"temp\": 24, \"condition\": \"sunny\"}`.\n- **Library/SDK APIs:** the functions and classes a code library exposes, such as Python's `json.loads()` or the Java `List` interface.\n- **Operating system APIs:** calls like `open()` or `read()` that programs use to ask the OS for files, memory, network access, and so on.\n\n**Why they matter:**\n- **Abstraction:** you use a capability without reimplementing it.\n- **Stability:** the internals can change while the interface stays the same.\n- **Integration:** separate systems (payments, maps, AI models, auth) can be combined into one product.\n- **Access control:** providers decide what's exposed, often using API keys, rate limits, and authentication.\n\nIn short, an API is the contract between software components that defines how they interact."
+    },
+    "with": {
+      "words": 139,
+      "per_sentence": 13.9,
+      "long_words": 7.194244604316546,
+      "ease": 76.47757913669068,
+      "answer": "An API is a way for one computer program to ask another program for something.\n\nAPI stands for \"Application Programming Interface.\" Think of it like a waiter in a restaurant:\n\n- You (one program) want food.\n- The kitchen (another program) makes the food.\n- The waiter (the API) takes your order to the kitchen and brings the food back.\n\nYou don't need to know how the kitchen works. You just need to know how to order.\n\n**Example:** A weather app on your phone doesn't measure the weather itself. It sends a question to a weather service's API, like \"What's the weather in London?\" The API sends back an answer, like \"12°C and rainy.\" The app then shows that to you.\n\nSo an API is a set of rules that says what you can ask for and what answer you'll get back."
+    }
+  },
+  {
+    "question": "What is a cookie on a website?",
+    "without": {
+      "words": 212,
+      "per_sentence": 8.153846153846153,
+      "long_words": 10.849056603773585,
+      "ease": 66.47111030478956,
+      "answer": "A **cookie** is a small piece of data that a website asks your browser to store, then sends back to that site on later requests. It's how websites \"remember\" things about you, since HTTP itself is stateless.\n\n**How it works**\n1. You visit a site, and the server's response includes a header like `Set-Cookie: session_id=abc123`.\n2. Your browser saves it.\n3. On every later request to that site, the browser automatically sends it back: `Cookie: session_id=abc123`.\n\n**Common uses**\n- **Sessions/login**: keeping you signed in as you move between pages.\n- **Preferences**: language, theme, cart contents.\n- **Analytics and tracking**: counting visits or following behavior across pages, and across sites with third-party cookies.\n\n**Key attributes**\n- `Expires` / `Max-Age`: how long it lives. Without one, it's a *session cookie* deleted when the browser closes.\n- `Domain` / `Path`: which URLs it's sent to.\n- `Secure`: sent only over HTTPS.\n- `HttpOnly`: JavaScript can't read it, which helps protect against XSS theft.\n- `SameSite` (`Strict`/`Lax`/`None`): controls whether it's sent on cross-site requests, which helps prevent CSRF.\n\n**First-party vs. third-party**\n- **First-party** cookies are set by the site you're visiting.\n- **Third-party** cookies are set by other domains embedded in the page, such as ad networks. They're used for cross-site tracking and are increasingly blocked by browsers.\n\nCookies are small (about 4 KB each), and you can view or delete them in your browser's settings or developer tools (in Chrome: Application → Cookies)."
+    },
+    "with": {
+      "words": 167,
+      "per_sentence": 10.4375,
+      "long_words": 8.383233532934131,
+      "ease": 83.2720752245509,
+      "answer": "A cookie is a small note that a website saves in your web browser so it can remember things about you.\n\nYour web browser is the app you use to visit websites, like Chrome or Safari.\n\n**What cookies do:**\n- Keep you logged in, so you don't type your password on every page.\n- Remember your choices, like dark mode or your language.\n- Remember what's in your shopping cart.\n- Track what you click, so a site can count visitors or show you ads.\n\n**Example:** You add shoes to your cart on a store's website and close the tab. When you come back the next day, the shoes are still there. A cookie helped the site remember them.\n\n**Good to know:**\n- Cookies are just small bits of text. They are not programs and can't run on your computer.\n- You can see and delete cookies in your browser's settings.\n- Some cookies come from other companies, like ad companies. These are called \"third-party cookies,\" and they can follow you across many websites."
+    }
+  },
+  {
+    "question": "What is the difference between RAM and storage?",
+    "without": {
+      "words": 179,
+      "per_sentence": 12.785714285714286,
+      "long_words": 13.966480446927374,
+      "ease": 62.94018156424585,
+      "answer": "**RAM (memory)** is fast, temporary working space. It holds the programs and data your computer is actively using right now. It's volatile: everything in it disappears when the power goes off.\n\n**Storage** (SSD or hard drive) is slower, permanent space. It holds your files, apps, and operating system whether the computer is on or off.\n\n| | RAM | Storage |\n|---|---|---|\n| Purpose | Active work in progress | Long-term keeping |\n| Speed | Very fast (nanoseconds) | Slower (SSD: microseconds; HDD: milliseconds) |\n| Persistence | Lost on power-off | Kept on power-off |\n| Typical size | 8–64 GB | 256 GB – several TB |\n| Cost per GB | Higher | Lower |\n\n**Analogy:** Storage is a filing cabinet, and RAM is your desk. To work on something, you pull it out of the cabinet and put it on the desk. A bigger desk lets you have more things open at once. A bigger cabinet lets you keep more things overall.\n\n**In practice:**\n- **Too little RAM** makes the computer sluggish when you run many apps or browser tabs, because it has to shuffle data back to storage (\"swapping\").\n- **Too little storage** means you run out of room for files and apps."
+    },
+    "with": {
+      "words": 169,
+      "per_sentence": 8.894736842105264,
+      "long_words": 6.508875739644971,
+      "ease": 85.67429772656494,
+      "answer": "RAM is your computer's short-term memory, and storage is its long-term memory.\n\n**RAM** (Random Access Memory):\n- It holds what you are using right now, like open apps and browser tabs.\n- It is very fast.\n- It forgets everything when the computer turns off.\n- Common sizes are 8 to 32 GB.\n\n**Storage** (a hard drive or SSD, which is a fast kind of drive):\n- It keeps your files, photos and apps for good.\n- It is slower than RAM.\n- It remembers everything even when the power is off.\n- Common sizes are 256 GB to several TB.\n\n**Example:** Think of a desk and a bookshelf. The bookshelf is storage, where all your books live. The desk is RAM, where you put the books you are reading right now. A bigger desk lets you work on more things at once. A bigger shelf lets you keep more things.\n\n**What this means for you:**\n- If your computer gets slow with many apps open, more RAM helps.\n- If you keep running out of space for files, more storage helps."
+    }
+  },
+  {
+    "question": "How does a password manager keep my passwords safe?",
+    "without": {
+      "words": 402,
+      "per_sentence": 9.348837209302326,
+      "long_words": 17.91044776119403,
+      "ease": 52.768318292259664,
+      "answer": "A password manager protects your passwords through a few layered ideas:\n\n**1. Everything is encrypted with a key derived from your master password**\n- Your vault (all saved passwords, notes, etc.) is encrypted, typically with AES-256 or XChaCha20.\n- The encryption key isn't your master password itself. It's *derived* from it using a slow, deliberately expensive function like **Argon2id**, **PBKDF2**, or **scrypt**. This makes brute-force guessing of your master password very costly for an attacker.\n\n**2. Zero-knowledge / end-to-end encryption**\n- Encryption and decryption happen **on your device**, not on the provider's servers.\n- The company only stores the encrypted blob. They never see your master password or the decryption key, so even if their servers are breached (as happened with LastPass in 2022), attackers get ciphertext, not plaintext.\n- This is also why most providers **can't recover your vault** if you forget your master password.\n\n**3. Authentication is separate from encryption**\n- When you log in, the app proves you know the master password (often by sending a separately derived hash) without revealing the encryption key itself.\n- **Two-factor authentication (2FA)** adds another barrier to downloading your encrypted vault in the first place.\n\n**4. Some managers add a second secret**\n- 1Password, for example, combines your master password with a random **Secret Key** stored only on your devices. A stolen vault is then nearly impossible to crack even if your master password is weak-ish.\n\n**5. Protections on your device**\n- Auto-lock after inactivity, clearing the clipboard after copying, and unlocking with biometrics (Face ID/Touch ID) backed by the device's secure hardware (Secure Enclave/TPM).\n- **Autofill checks the domain**, so it won't fill your bank password into a look-alike phishing site. That's a real anti-phishing benefit over typing passwords manually.\n\n**6. Better password hygiene overall**\n- Because you only memorize one password, the manager can generate long, random, **unique** passwords for every site. A breach at one site then doesn't compromise your other accounts.\n- Many also check your passwords against known breach lists (e.g. via Have I Been Pwned's k-anonymity API, which never sends your full password).\n\n**What it *doesn't* protect against**\n- A **weak or reused master password**: that becomes the single point of failure.\n- **Malware on your device** (keyloggers, memory scraping) while the vault is unlocked.\n- **Losing your master password** with no recovery option set up.\n\n**Practical tips:** use a long passphrase (e.g. 4–6 random words) as your master password, enable 2FA on the manager, keep your devices updated, and store recovery codes somewhere safe offline."
+    },
+    "with": {
+      "words": 186,
+      "per_sentence": 10.333333333333334,
+      "long_words": 6.451612903225806,
+      "ease": 73.08537634408603,
+      "answer": "A password manager keeps your passwords safe by locking them up with a secret code that only your **master password** can open.\n\nHere is how it works:\n\n- **You make one strong master password.** This is the only password you need to remember.\n- **Your passwords get scrambled.** This is called *encryption*, which means turning words into nonsense that only the right key can turn back. For example, \"Pizza123\" might be saved as \"x8#Kq!2mZ...\".\n- **The key comes from your master password.** Without it, the scrambled passwords are useless to anyone.\n- **The company can't read them either.** Good password managers scramble everything on your own device before saving it. This is called *zero-knowledge*, which means even they \"know nothing\" about your passwords.\n- **Guessing is made slow on purpose.** The app makes each master password guess take extra work, so a hacker trying millions of guesses would take a very long time.\n\nTo stay safe yourself:\n\n- Pick a long master password, like four random words: \"cloud-tiger-spoon-river\".\n- Never reuse it anywhere else.\n- Turn on *two-factor login*, which means you also need a code from your phone to get in."
+    }
+  },
+  {
+    "question": "What is a database index and when do I need one?",
+    "without": {
+      "words": 336,
+      "per_sentence": 10.5,
+      "long_words": 12.202380952380953,
+      "ease": 62.47928571428574,
+      "answer": "A **database index** is a separate data structure (usually a B-tree) that keeps a sorted copy of one or more columns, with pointers back to the full rows. It works like a book's index: instead of scanning every page for a word, you look it up and jump to the right page.\n\n## Why it matters\n\nWithout an index, a query like this:\n\n```sql\nSELECT * FROM users WHERE email = 'alice@example.com';\n```\n\nforces a **full table scan**: the database reads every row. That's fine for 1,000 rows but painful for 10 million. With an index on `email`, the lookup is roughly O(log n), a handful of reads instead of millions.\n\n```sql\nCREATE INDEX idx_users_email ON users(email);\n```\n\n## When you need one\n\nAdd an index on columns that are frequently used in:\n\n- **`WHERE` filters**: `WHERE status = 'active'`, `WHERE created_at > ...`\n- **`JOIN` conditions**: foreign keys like `orders.user_id` (many databases, including PostgreSQL, do *not* index foreign keys automatically)\n- **`ORDER BY` / `GROUP BY`**: an index can return rows already sorted\n- **Uniqueness constraints**: `UNIQUE` indexes enforce no duplicates (primary keys get one automatically)\n\nGood signals that you need one:\n- A query is slow and `EXPLAIN` / `EXPLAIN ANALYZE` shows a sequential/full scan on a large table\n- The column is **selective**, meaning it narrows results a lot (e.g., `email` is great, a boolean `is_active` that's 50/50 usually isn't)\n\n## When you don't\n\nIndexes aren't free:\n\n- **Slower writes**: every `INSERT`, `UPDATE`, and `DELETE` must also update each index\n- **Storage**: each index takes disk and memory\n- **Small tables**: scanning a few thousand rows is already fast; the planner may ignore the index anyway\n- **Low-selectivity columns**: if a value matches most rows, a scan is often cheaper\n- **Write-heavy tables** with rare reads: the maintenance cost may outweigh the benefit\n\n## A few practical tips\n\n- **Composite indexes**: `CREATE INDEX ON orders(user_id, created_at)` serves queries filtering on `user_id`, or on `user_id` plus `created_at`, but generally *not* `created_at` alone. Column order matters: put the equality-filtered column first.\n- **Functions defeat plain indexes**: `WHERE LOWER(email) = ...` won't use an index on `email`; you'd need an expression index on `LOWER(email)`.\n- **Leading wildcards** (`LIKE '%foo'`) can't use a standard B-tree index.\n- **Measure, don't guess**: index based on real slow queries and `EXPLAIN` output, not on every column \"just in case.\"\n\n**Rule of thumb:** index primary keys (automatic), foreign keys, and the columns your hot queries filter or sort on. Then verify with `EXPLAIN`."
+    },
+    "with": {
+      "words": 247,
+      "per_sentence": 9.148148148148149,
+      "long_words": 4.4534412955465585,
+      "ease": 89.31643124906283,
+      "answer": "A database index is a shortcut that helps the database find rows fast, like the index at the back of a book.\n\n**How it works**\n\n- Without an index, the database reads every row to find what you want. This is called a \"full scan.\"\n- With an index, the database keeps a sorted list of one column's values. Each value points to where its row lives.\n- So it can jump straight to the right rows, the way you jump to a page number in a book.\n\n**Example**\n\nYou have a `users` table with a million rows. You often run:\n\n```sql\nSELECT * FROM users WHERE email = 'sam@example.com';\n```\n\nWithout an index, the database checks all million rows. Add one:\n\n```sql\nCREATE INDEX idx_users_email ON users (email);\n```\n\nNow it finds Sam almost at once.\n\n**When you need one**\n\n- A column shows up a lot in `WHERE`, `JOIN`, or `ORDER BY`.\n- The table is big (thousands of rows or more), and those queries feel slow.\n- A value must be unique, like an email. A \"unique index\" makes sure no two rows share it.\n\n**When to skip it**\n\n- The table is small. A full scan is already fast.\n- The column has only a few different values, like `true`/`false`. The index doesn't help much.\n- The table gets written to far more than it gets read. Every insert or update must also update each index, so too many indexes slow writes down and use more disk space.\n\n**Tip:** To check if a query uses an index, put `EXPLAIN` in front of it. If you see a full scan on a big table, an index may help."
+    }
+  },
+  {
+    "question": "What does it mean to deploy an app?",
+    "without": {
+      "words": 257,
+      "per_sentence": 9.178571428571429,
+      "long_words": 17.898832684824903,
+      "ease": 57.945209143968896,
+      "answer": "**Deploying an app** means taking code that runs on your own computer and putting it somewhere other people (or other systems) can use it.\n\nWhile you're developing, the app usually runs only on your machine, for example at `localhost:3000`. Nobody else can reach it. Deploying makes it live.\n\n**What deployment typically involves:**\n\n1. **Building.** You turn source code into something runnable: compiling, bundling JavaScript, or packaging into a container image.\n2. **Choosing where it runs.** That might be a cloud platform (Vercel, Netlify, Render, Fly.io), a cloud provider (AWS, Google Cloud, Azure), your own server, or an app store for mobile and desktop apps.\n3. **Transferring and starting it.** You upload the build to that environment and start it running.\n4. **Configuring the environment.** This means setting environment variables, secrets (API keys, database passwords), domain names, HTTPS certificates, and connecting databases or other services.\n5. **Making it reachable.** You give it a public URL or address so users can access it.\n\n**Related terms:**\n\n- **Production:** the live environment real users interact with.\n- **Staging:** a production-like copy used for testing before going live.\n- **CI/CD:** automation that tests and deploys your code whenever you push changes, so you don't do it by hand.\n- **Rollback:** reverting to a previous version if a deploy breaks something.\n\n**An analogy:** writing an app is like cooking a dish in your kitchen. Deploying is opening the restaurant: putting it where customers can come in, with the setup needed to keep serving reliably.\n\nIf you have a specific app in mind, I can suggest a good deployment option for it."
+    },
+    "with": {
+      "words": 153,
+      "per_sentence": 9.0,
+      "long_words": 5.882352941176471,
+      "ease": 84.34705882352945,
+      "answer": "To deploy an app means putting it on a computer where other people can use it.\n\nWhen you build an app, it usually runs only on your own computer. Only you can see it. Deploying moves it to a **server**. A server is a computer that is always on and connected to the internet.\n\nDeploying usually means a few steps:\n- **Build** the app. This turns your code into a form that is ready to run.\n- **Upload** it to the server.\n- **Start** it so it runs and waits for people to use it.\n- **Give it an address**, like `myapp.com`, so people can find it.\n\n**Example:** You make a website on your laptop. You can open it at `localhost:3000`. That address only works on your laptop. You deploy it to a service like Vercel or Netlify. Now anyone can open it at `myapp.vercel.app`.\n\nEach time you change your code, you deploy again so people get the new version."
+    }
+  },
+  {
+    "question": "What is two-factor authentication and should I turn it on?",
+    "without": {
+      "words": 239,
+      "per_sentence": 8.851851851851851,
+      "long_words": 15.06276150627615,
+      "ease": 56.61438710677206,
+      "answer": "**Two-factor authentication (2FA)** means proving who you are with two different things when you log in, instead of just a password. Typically:\n\n1. **Something you know**: your password\n2. **Something you have**: your phone, a security key, or an authenticator app\n\nSo even if someone steals or guesses your password, they still can't get in without that second factor.\n\n**Common forms, from strongest to weakest:**\n- **Passkeys or hardware security keys** (e.g., YubiKey): resistant to phishing, the strongest option\n- **Authenticator apps** (Google Authenticator, Authy, 1Password, Microsoft Authenticator): generate 6-digit codes that change every 30 seconds\n- **Push notifications**: tap \"Approve\" on your phone (watch out for unexpected prompts you didn't trigger)\n- **SMS codes**: much better than nothing, but vulnerable to SIM-swap attacks\n\n**Should you turn it on? Yes**, especially for:\n- Your **email**, since it can reset every other password\n- Banking and financial accounts\n- Your password manager\n- Cloud storage (iCloud, Google Drive, etc.)\n- Work accounts and anything like GitHub\n- Social media\n\n**A few tips:**\n- **Save your backup/recovery codes** somewhere safe (a password manager or printed copy). If you lose your phone, these are how you get back in.\n- Prefer an authenticator app or passkey over SMS when the site offers it.\n- Never share a 2FA code with anyone who contacts you. Legitimate services won't ask for it.\n\nIt takes a few minutes per account and blocks the large majority of account-takeover attempts, so it's one of the best security improvements you can make."
+    },
+    "with": {
+      "words": 181,
+      "per_sentence": 7.24,
+      "long_words": 6.077348066298343,
+      "ease": 84.03778121546962,
+      "answer": "**Yes, you should turn it on.** Two-factor authentication (often called \"2FA\") adds a second lock to your accounts.\n\n**How it works:**\n- First, you type your password, like normal.\n- Then, you prove it's really you a second way. For example, you type a short code sent to your phone.\n\n**Why it helps:**\nSay a bad person steals your password. They still can't get in, because they don't have your phone.\n\n**Ways to get the second code (best to okay):**\n- **Security key:** a small device you plug in or tap. Safest.\n- **Authenticator app:** an app on your phone that makes a new code every 30 seconds. Examples are Google Authenticator, Microsoft Authenticator, or 1Password.\n- **Text message:** a code sent to your phone by SMS. Better than nothing, but the weakest choice.\n\n**Where to turn it on first:**\n1. Your email (it can reset all your other passwords).\n2. Your bank and money apps.\n3. Social media and work accounts.\n\n**One tip:** When you set it up, the site often gives you **backup codes**. Save them somewhere safe. They let you get in if you lose your phone."
+    }
+  },
+  {
+    "question": "What is the cloud?",
+    "without": {
+      "words": 216,
+      "per_sentence": 7.448275862068965,
+      "long_words": 22.685185185185187,
+      "ease": 44.17500000000001,
+      "answer": "\"The cloud\" refers to computing resources — servers, storage, databases, networking, and software — that you access over the internet instead of running on your own hardware.\n\n**The core idea:** Rather than buying and maintaining physical machines, you rent capacity from a provider (like AWS, Microsoft Azure, or Google Cloud) who runs huge data centers. You use what you need and typically pay for what you use.\n\n**Common service models:**\n- **IaaS (Infrastructure as a Service):** Raw virtual machines, storage, and networks. You manage the OS and everything above it. *Example: AWS EC2.*\n- **PaaS (Platform as a Service):** A managed environment where you deploy code without managing servers. *Example: Heroku, Google App Engine.*\n- **SaaS (Software as a Service):** Finished applications you use through a browser. *Example: Gmail, Dropbox, Salesforce.*\n\n**Deployment types:**\n- **Public cloud:** Shared infrastructure run by a provider.\n- **Private cloud:** Cloud-style infrastructure dedicated to one organization.\n- **Hybrid:** A mix of both, often combined with on-premises systems.\n\n**Why people use it:**\n- Scale up or down quickly\n- No upfront hardware cost\n- Global reach and built-in redundancy\n- Provider handles maintenance, power, and physical security\n\n**Trade-offs:**\n- Ongoing costs can grow unexpectedly\n- Dependence on the provider (vendor lock-in)\n- Requires internet connectivity\n- Data privacy and compliance considerations\n\nIn short: the cloud is \"someone else's computers\" that you can use on demand, over the internet."
+    },
+    "with": {
+      "words": 162,
+      "per_sentence": 10.125,
+      "long_words": 11.11111111111111,
+      "ease": 73.8359027777778,
+      "answer": "**The cloud is other people's computers that you use over the internet.**\n\nInstead of keeping your files or programs on your own computer, you keep them on big computers owned by a company. These big computers are called **servers**, which just means computers that serve things to other computers. They sit in huge buildings called **data centers**.\n\nYou reach them through the internet, from anywhere.\n\n**Examples:**\n- When you save a photo to iCloud or Google Photos, it goes to the cloud. You can then see it on your phone and your laptop.\n- When you watch Netflix, the movie lives on Netflix's servers, not on your TV.\n- When you use Gmail, your emails are stored on Google's computers, not yours.\n\n**Why people use it:**\n- You don't lose files if your computer breaks.\n- You can get to your stuff from any device.\n- Companies can rent lots of computer power without buying it.\n\nBig cloud companies include Amazon (AWS), Microsoft (Azure), and Google (Google Cloud)."
+    }
+  },
+  {
+    "question": "How do I choose between a laptop with 8 GB and 16 GB of memory?",
+    "without": {
+      "words": 254,
+      "per_sentence": 9.407407407407407,
+      "long_words": 12.598425196850394,
+      "ease": 64.05813502478858,
+      "answer": "**Short answer: get 16 GB unless you're on a tight budget and your use is very light.**\n\n**8 GB is enough if you only:**\n- Browse with a handful of tabs, email, stream video\n- Use office apps (docs, spreadsheets)\n- Plan to replace the laptop in 2–3 years\n\n**Choose 16 GB if you:**\n- Keep many browser tabs open (Chrome/Edge are memory-hungry)\n- Run Slack, Teams, Zoom, Spotify, etc. at the same time\n- Do software development (IDEs, Docker, VMs, local servers)\n- Edit photos or video, do music production\n- Play modern games\n- Run local AI models or AI-heavy features (on-device AI increasingly expects 16 GB)\n- Want the laptop to stay usable for 4+ years\n\n**Key considerations:**\n- **Upgradeability:** Most thin laptops (all MacBooks, many ultrabooks) have soldered RAM, so you can't add more later. If it's soldered, buy what you'll need for the laptop's whole life.\n- **OS matters:** Windows 11 runs noticeably tighter on 8 GB than macOS. On Apple Silicon, 8 GB is more tolerable but still swaps under load, and recent MacBooks start at 16 GB anyway.\n- **Cost vs. benefit:** The upgrade is usually ~$100–200. Running out of RAM makes the whole machine feel slow, which is worse than a slightly slower CPU. That makes the upgrade one of the better-value spec bumps.\n- **Beyond 16 GB:** Consider 32 GB+ for heavy video editing, large VMs or containers, big datasets, or running larger local LLMs.\n\n**Quick check:** On your current computer, open Task Manager (Windows) or Activity Monitor → Memory (Mac) during a normal workday. If you're regularly using over 6–7 GB or seeing memory pressure in yellow or red, go with 16 GB."
+    },
+    "with": {
+      "words": 165,
+      "per_sentence": 7.5,
+      "long_words": 4.848484848484849,
+      "ease": 91.03704545454546,
+      "answer": "**Get 16 GB if you can afford it.** It will feel faster for longer, and you usually can't add more later.\n\nMemory (also called RAM) is the computer's short-term space. It holds the apps and tabs you have open right now. When it fills up, the computer slows down.\n\n**8 GB is okay if you only:**\n- Browse the web with a few tabs open\n- Write documents and send email\n- Watch videos\n\n**Get 16 GB if you:**\n- Keep lots of browser tabs open (like 20 or more)\n- Run many apps at once\n- Edit photos or videos\n- Write code or play games\n- Want the laptop to last 4 or more years\n\n**Example:** Say you have Chrome with 25 tabs, Zoom, and Slack open together. On 8 GB, switching between them may feel slow. On 16 GB, it stays smooth.\n\n**One more tip:** Many new laptops have memory that is stuck to the main board. That means you can't upgrade it later. So pick the amount you will need in a few years, not just today."
+    }
+  }
+]
