@@ -31,7 +31,7 @@ from pathlib import Path
 HOME = Path(os.environ.get("PLAIN_ANSWERS_HOME", Path.home() / ".plain-answers"))
 PROFILE = HOME / "profile.json"
 
-DEFAULT = {"words": 1, "length": 1, "examples": 1, "tables": False, "first_language": "", "history": []}
+DEFAULT = {"words": 1, "length": 1, "examples": 1, "tables": False, "first_language": "", "check": True, "history": []}
 LIMITS = {"words": (0, 3), "length": (0, 3), "examples": (0, 2)}
 
 WORDS = ["Use normal words.",
@@ -68,6 +68,17 @@ SIGNALS = [
     ("no tables", "tables", False, r"\bno tables?\b|without (a )?tables?"),
     ("use tables", "tables", True, r"\b(in|as|use|with) (a )?tables?\b"),
 ]
+# The checker: how much one answer may hold, by the length the person chose (0 full detail ... 3 very short).
+WORD_LIMIT = [None, 300, 150, 80]
+TABLE_ROWS = [None, 8, 5, 4]
+TABLE_COLUMNS = [None, 4, 3, 3]
+CELL_WORDS = 12
+KNOWN_CODES = set("API URL PDF AI OK ID CSV JSON HTML CSS SQL UI PR OS RAM USB GB MB KB TB FAQ CEO CTO HR IT TV USA UK EU "
+                  "HTTP HTTPS SSH CPU GPU PC SMS DNS IP VPN XML YAML README TODO FYI PHP JS TS UTC AM PM NOT AND OR".split())
+WANTS_ALL = (r"in detail|more details?|full (list|detail|report|answer|table)|(list|show|give|table of|table with)( me)? (all|every|each|everything)"
+             r"|one row (per|for) (each|every)?|complete list|whole (list|thing)|step by step|tafseel")
+STATE = HOME / "state.json"
+
 MAX_FEEDBACK_WORDS = 25   # a complaint is short; a long message is a task, even if it contains "simple" or "example"
 
 
@@ -93,6 +104,14 @@ def style(profile: dict) -> str:
              "- " + EXAMPLES[profile["examples"]],
              "- " + ("Use a small table when you compare things or list steps with details."
                      if profile["tables"] else "Use plain sentences and short lists. Avoid tables.")]
+    if profile["length"] >= 2:
+        lines += ["- Do not list everything. Say the result and the count first (\"7 of 10 are fixed\"). Then show "
+                  "only the items that need the person. Offer the full list in one short line.",
+                  f"- A table has at most {TABLE_ROWS[profile['length']]} rows and {TABLE_COLUMNS[profile['length']]} "
+                  "columns, with one fact in each box.",
+                  "- After the answer, add at most one extra part, and at most one question."]
+    if profile["words"] >= 2:
+        lines.append("- No short codes like \"STG\" or \"PRD\" without their meaning. Write the full words.")
     if profile.get("first_language"):
         lines.append(f"- Their first language is {profile['first_language']}. Write in the language they write in. "
                      f"When a word is hard, add the {profile['first_language']} word in brackets.")
@@ -132,6 +151,101 @@ def learn(profile: dict, message: str) -> list[str]:
     return changes
 
 
+def plain(answer: str) -> str:
+    """The answer without code blocks, because code is not something to shorten."""
+    return re.sub(r"```.*?```", " ", answer, flags=re.S)
+
+
+def tables(answer: str) -> list[tuple[int, int, int]]:
+    """Every table in the answer as (rows, columns, most words in one box). Finds | tables and box-line tables."""
+    found, block = [], []
+    for line in plain(answer).splitlines() + [""]:
+        text = line.strip()
+        if text.startswith(("|", "│", "┌", "├", "└")):
+            block.append(text)
+            continue
+        if block:
+            rows = [r for r in block if r.startswith(("|", "│")) and not re.fullmatch(r"[|\s:-]+", r)]
+            if any(r.startswith("│") for r in block):          # box tables: one row can take several lines
+                count = sum(1 for r in block if r.startswith("├"))
+            else:
+                count = max(0, len(rows) - 1)                   # without the header row
+            cells = [c.strip() for r in rows for c in re.split(r"[|│]", r.strip("|│"))]
+            columns = max((len(re.split(r"[|│]", r.strip("|│"))) for r in rows), default=0)
+            if count and columns:
+                found.append((count, columns, max((len(c.split()) for c in cells), default=0)))
+            block = []
+    return found
+
+
+def check(answer: str, profile: dict) -> list[str]:
+    """Is this answer too much to read for this person? Returns the problems in plain words. Plain code, no AI."""
+    level = profile["length"]
+    if not profile.get("check", True) or level == 0:
+        return []
+    problems = []
+    text = plain(answer)
+    words = len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’-]*", re.sub(r"[│├┤┌┐└┘┬┴┼─]", " ", text)))
+    limit = WORD_LIMIT[level]
+    if words > limit * 1.2:
+        problems.append(f"It has {words} words. This person wants at most about {limit}.")
+    for rows, columns, cell in tables(answer):
+        if rows > TABLE_ROWS[level] or columns > TABLE_COLUMNS[level]:
+            problems.append(f"A table has {rows} rows and {columns} columns. The most is {TABLE_ROWS[level]} rows and "
+                            f"{TABLE_COLUMNS[level]} columns. Show only the rows that need the person, and say the count of the rest.")
+        elif cell > CELL_WORDS:
+            problems.append(f"A table box holds {cell} words. Put one short fact in each box.")
+    if profile["words"] >= 2:
+        codes = sorted({c for c in re.findall(r"\b[A-Z]{2,5}\b", text) if c not in KNOWN_CODES
+                        and not re.search(rf"\b{c}\b\s*\(", text) and not re.search(rf"\(\s*{c}\s*\)", text)})
+        if len(codes) >= 2:
+            problems.append(f"It uses short codes without their meaning: {', '.join(codes[:6])}. Write the full words.")
+    return problems
+
+
+def last_answer(event: dict) -> str:
+    """The text of the answer Claude just gave. Claude Code gives it directly, or it is read from the session file."""
+    if isinstance(event.get("last_assistant_message"), str):
+        return event["last_assistant_message"]
+    answer = ""
+    try:
+        for line in Path(event.get("transcript_path", "")).read_text().splitlines():
+            entry = json.loads(line)
+            content = entry.get("message", {}).get("content")
+            if entry.get("type") == "user" and isinstance(content, str):
+                answer = ""                                   # a new message from the person: start again
+            elif entry.get("type") == "assistant" and isinstance(content, list):
+                text = "\n".join(part.get("text", "") for part in content if part.get("type") == "text").strip()
+                if text:
+                    answer = text
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return ""
+    return answer
+
+
+def stop_hook() -> None:
+    """Runs when Claude has finished an answer. If the answer is too much to read, Claude must write it again,
+    simpler. Only once: the second answer is always let through, so this can never go round in circles."""
+    try:
+        event = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        return
+    if event.get("stop_hook_active"):
+        return
+    try:
+        if json.loads(STATE.read_text()).get("wants_all"):
+            return                                            # the person asked for everything this time
+    except (OSError, json.JSONDecodeError):
+        pass
+    problems = check(last_answer(event), load())
+    if problems:
+        print(json.dumps({"decision": "block", "reason":
+              "Your answer is too much to read for this person:\n- " + "\n- ".join(problems)
+              + "\nWrite the answer again, to replace the one above. Start it with the line \"Shorter:\". Say the "
+                "result and the count first. Show only what needs the person. Do not say sorry and do not talk "
+                "about this check."}))
+
+
 def hook() -> None:
     """Runs before every message in Claude Code. Learns from the message, then gives Claude the current style."""
     try:
@@ -139,9 +253,15 @@ def hook() -> None:
     except json.JSONDecodeError:
         event = {}
     profile = load()
-    changes = learn(profile, str(event.get("prompt", "")))
+    prompt = str(event.get("prompt", ""))
+    changes = learn(profile, prompt)
     if changes:
         save(profile)
+    try:   # remember only one yes or no for the checker: did the person ask for everything this time?
+        HOME.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps({"wants_all": bool(re.search(WANTS_ALL, prompt.lower()))}))
+    except OSError:
+        pass
     print(style(profile))
     if changes:
         print(f"\nThe person just told you the last answer did not work for them ({', '.join(changes)}). The rules above "
@@ -159,7 +279,7 @@ def ask(question: str, options: list[str], default: int) -> int:
 
 def setup(args) -> None:
     profile = load()
-    if args.words is None and args.length is None and args.examples is None and sys.stdin.isatty():
+    if args.words is None and args.length is None and args.examples is None and args.check is None and args.language is None and args.tables is None and sys.stdin.isatty():
         print("A few questions. Press Enter to keep the default.")
         profile["words"] = ask("How easy should the words be?",
                                ["Normal", "Easy", "Very easy", "Very easy, with everyday comparisons"], 1)
@@ -176,6 +296,8 @@ def setup(args) -> None:
             profile["tables"] = args.tables == "yes"
         if args.language is not None:
             profile["first_language"] = args.language
+        if args.check is not None:
+            profile["check"] = args.check == "yes"
     save(profile)
     print(f"\nSaved in {PROFILE}\n\n{style(profile)}")
 
@@ -193,9 +315,10 @@ def install(project_only: bool) -> None:
     if Path(__file__).resolve() != target.resolve():
         shutil.copy(Path(__file__).resolve(), target)
     settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
-    entries = settings.setdefault("hooks", {}).setdefault("UserPromptSubmit", [])
-    if not any("plain_answers.py" in json.dumps(entry) for entry in entries):
-        entries.append({"hooks": [{"type": "command", "command": f'python3 "{target}" hook'}]})
+    for moment, command in (("UserPromptSubmit", "hook"), ("Stop", "stop-hook")):
+        entries = settings.setdefault("hooks", {}).setdefault(moment, [])
+        if not any("plain_answers.py" in json.dumps(entry) for entry in entries):
+            entries.append({"hooks": [{"type": "command", "command": f'python3 "{target}" {command}'}]})
     settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(json.dumps(settings, indent=2) + "\n")
     if not PROFILE.exists():
@@ -214,16 +337,21 @@ def turn_off() -> list[Path]:
             settings = json.loads(settings_file.read_text())
         except json.JSONDecodeError:
             continue
-        entries = settings.get("hooks", {}).get("UserPromptSubmit", [])
-        kept = [e for e in entries if "plain_answers.py" not in json.dumps(e)]
-        if len(kept) == len(entries):
+        found = False
+        for moment in ("UserPromptSubmit", "Stop"):
+            entries = settings.get("hooks", {}).get(moment, [])
+            kept = [e for e in entries if "plain_answers.py" not in json.dumps(e)]
+            if len(kept) == len(entries):
+                continue
+            found = True
+            if kept:
+                settings["hooks"][moment] = kept
+            else:                               # leave no empty leftovers behind
+                del settings["hooks"][moment]
+        if not found:
             continue
-        if kept:
-            settings["hooks"]["UserPromptSubmit"] = kept
-        else:                                   # leave no empty leftovers behind
-            del settings["hooks"]["UserPromptSubmit"]
-            if not settings["hooks"]:
-                del settings["hooks"]
+        if not settings.get("hooks"):
+            settings.pop("hooks", None)
         if settings:
             settings_file.write_text(json.dumps(settings, indent=2) + "\n")
         else:
@@ -272,6 +400,7 @@ def main() -> None:
     s.add_argument("--examples", type=int, help="0 only when asked, 1 when they help, 2 always")
     s.add_argument("--tables", choices=["yes", "no"])
     s.add_argument("--language", help="your first language, for example Urdu")
+    s.add_argument("--check", choices=["yes", "no"], help="make Claude rewrite an answer that is too much to read (default yes)")
     i = sub.add_parser("install", help="turn it on for every project on this computer")
     i.add_argument("--project", action="store_true", help="only for the project folder you are in (the setting is then a file inside that project, which git can see)")
     i.add_argument("--global", dest="everywhere", action="store_true", help="the default; kept so older commands still work")
@@ -282,11 +411,18 @@ def main() -> None:
     sub.add_parser("history", help="what it learned, and when")
     sub.add_parser("undo", help="take back the last change")
     sub.add_parser("export", help="text for other tools").add_argument("tool", choices=["chatgpt", "copilot", "agents", "claude-md"])
-    sub.add_parser("hook", help="used by Claude Code")
+    sub.add_parser("hook", help="used by Claude Code, before each message")
+    sub.add_parser("stop-hook", help="used by Claude Code, after each answer")
+    c = sub.add_parser("check", help="check a text the way the tool checks an answer; reads the text from standard input")
     args = parser.parse_args()
 
     if args.command == "hook":
         hook()
+    elif args.command == "stop-hook":
+        stop_hook()
+    elif args.command == "check":
+        problems = check(sys.stdin.read(), load())
+        print("\n".join(f"- {problem}" for problem in problems) if problems else "This answer is fine for your style.")
     elif args.command == "setup":
         setup(args)
     elif args.command == "install":

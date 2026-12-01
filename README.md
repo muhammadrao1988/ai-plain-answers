@@ -31,6 +31,8 @@ does that for anyone.
 3. **The AI gets your style with every message.** You do nothing.
 4. **It learns from you.** Write "too long", "too hard" or "give an example" in the chat. Your style changes by
    itself, and the next answer is better.
+5. **It checks the answer.** When Claude finishes, plain code measures the answer. Too many words? A table too big
+   for the screen? Short codes like "STG" with no meaning? Then Claude must write it again, shorter. One time only.
 
 ## What you get
 
@@ -70,6 +72,43 @@ Every one of the ten answers got shorter and easier. The numbers for each questi
 Then I tested the learning. I wrote only "too long" in the chat. The agent said "Got it, I'll keep my answers
 short from now on", and the same question came back with 176 words, down from 227.
 
+## Easy words are not enough
+
+My first version only told the AI to use easy words. Then I used it on real work and saw no real change.
+
+So I looked at one answer that was hard for me. The words were easy. The sentences were short. But it had 320
+words and a table with 10 rows, and 7 of those rows only said "fixed". I had asked one thing: is it all fixed?
+
+The problem was not hard words. It was **too much to read**. So the tool now has rules for that:
+
+| Rule | Example |
+|---|---|
+| Say the count first, then show only what needs you | "9 of 12 are fixed. These 3 still need work:" |
+| Small tables | At most 5 rows and 3 columns for a "short" style |
+| One fact in one box | Not four results in one table cell |
+| No short codes without meaning | "staging", not "STG" |
+
+And a note is not enough either, because nobody has to follow a note. So after every answer, plain code checks
+these rules. If the answer breaks one, Claude writes it again, starting with "Shorter:".
+
+A test with a made-up list of 12 tasks and the question "Are all the tasks fixed?" gave this:
+
+```
+No, not all are fixed. 9 of the 12 tasks are fixed.
+
+These 3 still need work:
+
+| Task | What it is | What is missing |
+|---|---|---|
+| 3 | Search is slow with more than 1000 rows | Not started. It needs Sam from the data team. |
+| 5 | Password reset email goes to spam | Waiting for the email company to reply. |
+| 9 | Mobile menu does not close after a tap | Fixed, but nobody has tested it yet. |
+
+Do you want the full list of all 12 tasks?
+```
+
+If you ask for everything ("show me all rows", "in detail"), the check steps aside for that answer.
+
 ## How to use it
 
 You need Python 3.9 or newer (already on a Mac) and [Claude Code](https://code.claude.com/docs).
@@ -94,8 +133,8 @@ It asks five short questions. Press Enter to keep a default.
 python3 plain_answers.py install
 ```
 
-This turns it on for **every project on your computer**. It changes one line in Claude Code's own settings in
-your home folder. No project folder is touched, so git sees nothing and your team is not affected.
+This turns it on for **every project on your computer**. It adds two lines to Claude Code's own settings in
+your home folder: one runs before each message, one after each answer. No project folder is touched, so git sees nothing and your team is not affected.
 
 Only want it in one project? Run `python3 plain_answers.py install --project` inside that project. Then the
 setting is a file in the project (`.claude/settings.json`), and git will show it.
@@ -113,6 +152,10 @@ When an answer does not work for you, say so in your own words:
 | "put it in a table", "no tables" | Tables on or off |
 
 To take back the last change: `python3 plain_answers.py undo`
+
+To check any text yourself: `python3 plain_answers.py check < answer.txt`
+
+To switch the check off and keep only the note: `python3 plain_answers.py setup --check no`
 
 ### Turn it off, or remove it completely
 
@@ -152,7 +195,7 @@ and Copilot do not, so there you paste the style and update it by hand.
 - A complaint is found by simple word patterns, in English and Roman Urdu. A message longer than 25 words is
   treated as a task and never changes your style.
 - The style is about how the AI writes to you. Code and commands stay complete and correct.
-- Run the tests: `uv run --no-project --with pytest pytest -q` (28 tests, no AI).
+- Run the tests: `uv run --no-project --with pytest pytest -q` (38 tests, no AI).
 - Run the measurement yourself: `python3 measure.py` (asks Claude Code twenty times, about 5 minutes).
 - "Reading ease" is the Flesch score, a common formula from sentence length and word length.
 - One question in my first test made the agent hang, so I replaced it. The ten in the table are the ones in

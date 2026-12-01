@@ -145,3 +145,90 @@ def test_remove_leaves_nothing_behind(tmp_path):
 def test_broken_hook_input_still_gives_the_style(tmp_path):
     result = run("hook", stdin="not json", home=tmp_path)
     assert result.returncode == 0 and "How to answer this person" in result.stdout
+
+
+# ---------- the checker: is one answer too much to read? ----------
+
+SHORT = {**pa.DEFAULT, "words": 2, "length": 2}
+BIG_TABLE = "All 10 are in the list.\n\n| Row | Item | Fixed? | Note |\n|---|---|---|---|\n" + "".join(
+    f"| {n} | Thing number {n} | Yes | Done and tested |\n" for n in range(1, 11))
+SMALL = ("Yes, all 10 are in the list. 7 are fixed. 3 still need someone:\n\n| Row | What is open | Who |\n|---|---|---|\n"
+         "| 3 | The reply | Sam |\n| 8 | The button name | Sam |\n| 11 | A question | Waiting |\n\nShall I write the text?")
+
+
+def test_a_short_answer_with_a_small_table_passes():
+    assert pa.check(SMALL, SHORT) == []
+
+
+def test_a_table_with_too_many_rows_and_columns_is_caught():
+    problems = pa.check(BIG_TABLE, SHORT)
+    assert len(problems) == 1 and "10 rows and 4 columns" in problems[0]
+
+
+def test_a_box_line_table_is_measured_too():
+    box = "┌───┬───┬───┬───┐\n│ A │ B │ C │ D │\n" + "".join("├───┼───┼───┼───┤\n│ 1 │ long text here │ x │ y │\n│   │ more text      │   │   │\n" for _ in range(7)) + "└───┴───┴───┴───┘"
+    assert pa.tables(box)[0][:2] == (7, 4)
+    assert pa.check(box, SHORT)
+
+
+def test_too_many_words_is_caught_but_code_does_not_count():
+    long_text = " ".join(["This is one more plain sentence for you."] * 40)
+    assert "words" in pa.check(long_text, SHORT)[0]
+    code = "Here is the file.\n```python\n" + "\n".join(f"value_{n} = {n}  # a long line of code number {n}" for n in range(80)) + "\n```"
+    assert pa.check(code, SHORT) == []
+
+
+def test_short_codes_without_meaning_are_caught_and_explained_ones_pass():
+    assert "STG" in pa.check("It is fixed on STG. The PRD column stays empty.", SHORT)[0]
+    assert pa.check("It is fixed on staging (STG). The production (PRD) column stays empty.", SHORT) == []
+    assert pa.check("Call the API and save the JSON as a CSV file.", SHORT) == []
+
+
+def test_the_checker_is_off_for_full_detail_and_when_switched_off():
+    assert pa.check(BIG_TABLE, {**SHORT, "length": 0}) == []
+    assert pa.check(BIG_TABLE, {**SHORT, "check": False}) == []
+
+
+def stop(event, home):
+    return run("stop-hook", stdin=json.dumps(event), home=home)
+
+
+def session_file(tmp_path, answer):
+    path = tmp_path / "session.jsonl"
+    path.write_text("\n".join(json.dumps(line) for line in [
+        {"type": "user", "message": {"role": "user", "content": "are they fixed?"}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Read", "input": {}}]}},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "..."}]}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": answer}]}}]))
+    return str(path)
+
+
+def test_after_a_heavy_answer_claude_is_told_to_write_it_again(tmp_path):
+    run("setup", "--words", "2", "--length", "2", home=tmp_path)
+    result = stop({"transcript_path": session_file(tmp_path, BIG_TABLE), "stop_hook_active": False}, tmp_path)
+    decision = json.loads(result.stdout)
+    assert decision["decision"] == "block" and "10 rows" in decision["reason"] and "Shorter:" in decision["reason"]
+
+
+def test_a_good_answer_and_a_second_try_are_let_through(tmp_path):
+    run("setup", "--words", "2", "--length", "2", home=tmp_path)
+    assert stop({"transcript_path": session_file(tmp_path, SMALL), "stop_hook_active": False}, tmp_path).stdout == ""
+    assert stop({"transcript_path": session_file(tmp_path, BIG_TABLE), "stop_hook_active": True}, tmp_path).stdout == ""
+
+
+def test_when_the_person_asks_for_everything_the_answer_is_not_cut(tmp_path):
+    run("setup", "--words", "2", "--length", "2", home=tmp_path)
+    run("hook", stdin=json.dumps({"prompt": "show me all rows in detail"}), home=tmp_path)
+    assert stop({"transcript_path": session_file(tmp_path, BIG_TABLE), "stop_hook_active": False}, tmp_path).stdout == ""
+    run("hook", stdin=json.dumps({"prompt": "are they fixed?"}), home=tmp_path)
+    assert stop({"transcript_path": session_file(tmp_path, BIG_TABLE), "stop_hook_active": False}, tmp_path).stdout != ""
+
+
+def test_install_adds_the_checker_and_remove_takes_both_out(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    tool("install", cwd=project, tmp_path=tmp_path)
+    hooks = json.loads((tmp_path / ".claude" / "settings.json").read_text())["hooks"]
+    assert set(hooks) == {"UserPromptSubmit", "Stop"} and "stop-hook" in json.dumps(hooks["Stop"])
+    tool("remove", cwd=project, tmp_path=tmp_path)
+    assert not (tmp_path / ".claude" / "settings.json").exists()
