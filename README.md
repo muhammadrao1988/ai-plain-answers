@@ -91,9 +91,14 @@ It asks five short questions. Press Enter to keep a default.
 ### Step 3: Turn it on
 
 ```bash
-python3 plain_answers.py install            # for the project folder you are in
-python3 plain_answers.py install --global   # for every project on your computer
+python3 plain_answers.py install
 ```
+
+This turns it on for **every project on your computer**. It changes one line in Claude Code's own settings in
+your home folder. No project folder is touched, so git sees nothing and your team is not affected.
+
+Only want it in one project? Run `python3 plain_answers.py install --project` inside that project. Then the
+setting is a file in the project (`.claude/settings.json`), and git will show it.
 
 ### Step 4: Restart Claude Code, and just talk
 
@@ -108,6 +113,15 @@ When an answer does not work for you, say so in your own words:
 | "put it in a table", "no tables" | Tables on or off |
 
 To take back the last change: `python3 plain_answers.py undo`
+
+### Turn it off, or remove it completely
+
+```bash
+python3 plain_answers.py uninstall   # turn it off, keep your style for later
+python3 plain_answers.py remove      # remove everything: the setting, your style, what it learned
+```
+
+After `remove`, nothing of this tool is left on your computer.
 
 ### Other AI tools
 
@@ -138,12 +152,11 @@ and Copilot do not, so there you paste the style and update it by hand.
 - A complaint is found by simple word patterns, in English and Roman Urdu. A message longer than 25 words is
   treated as a task and never changes your style.
 - The style is about how the AI writes to you. Code and commands stay complete and correct.
-- Run the tests: `uv run --no-project --with pytest pytest -q` (25 tests, no AI).
+- Run the tests: `uv run --no-project --with pytest pytest -q` (28 tests, no AI).
 - Run the measurement yourself: `python3 measure.py` (asks Claude Code twenty times, about 5 minutes).
 - "Reading ease" is the Flesch score, a common formula from sentence length and word length.
 - One question in my first test made the agent hang, so I replaced it. The ten in the table are the ones in
   `measure.py`.
-- Turn it off: `python3 plain_answers.py uninstall` (add `--global` if you installed it that way).
 - Tested on a Mac.
 
 </details>

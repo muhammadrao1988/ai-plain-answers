@@ -8,7 +8,9 @@ itself, and the next answer is better.
 One file, Python 3.9+, nothing to install.
 
     python3 plain_answers.py setup            answer a few questions, make your style
-    python3 plain_answers.py install          turn it on for Claude Code in this project (--global: everywhere)
+    python3 plain_answers.py install          turn it on for Claude Code, in every project on this computer
+    python3 plain_answers.py uninstall        turn it off, keep your style
+    python3 plain_answers.py remove           remove everything, also your style
     python3 plain_answers.py show             see your style as the AI gets it
     python3 plain_answers.py learn "too long" teach it by hand
     python3 plain_answers.py history          what it learned, and when
@@ -178,35 +180,75 @@ def setup(args) -> None:
     print(f"\nSaved in {PROFILE}\n\n{style(profile)}")
 
 
-def install(everywhere: bool) -> None:
-    base = Path.home() / ".claude" if everywhere else Path.cwd() / ".claude"
+def settings_files() -> list[Path]:
+    """The two places Claude Code reads settings from: your whole computer, and the folder you are in."""
+    return [Path.home() / ".claude" / "settings.json", Path.cwd() / ".claude" / "settings.json"]
+
+
+def install(project_only: bool) -> None:
+    """Turn it on. By default for the whole computer, so no project folder is changed and git sees nothing."""
+    settings_file = settings_files()[1 if project_only else 0]
     target = HOME / "plain_answers.py"
     HOME.mkdir(parents=True, exist_ok=True)
     if Path(__file__).resolve() != target.resolve():
         shutil.copy(Path(__file__).resolve(), target)
-    settings_file = base / "settings.json"
     settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
-    command = f'python3 "{target}" hook'
     entries = settings.setdefault("hooks", {}).setdefault("UserPromptSubmit", [])
     if not any("plain_answers.py" in json.dumps(entry) for entry in entries):
-        entries.append({"hooks": [{"type": "command", "command": command}]})
-    base.mkdir(parents=True, exist_ok=True)
+        entries.append({"hooks": [{"type": "command", "command": f'python3 "{target}" hook'}]})
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(json.dumps(settings, indent=2) + "\n")
     if not PROFILE.exists():
         save(load())
-    print(f"Turned on in {settings_file}\nRestart Claude Code. Change your style any time with: python3 {target} setup")
+    where = "this project folder only" if project_only else "every project on this computer"
+    print(f"Turned on for {where}: {settings_file}\nRestart Claude Code. Change your style any time with: python3 {target} setup")
 
 
-def uninstall(everywhere: bool) -> None:
-    settings_file = (Path.home() / ".claude" if everywhere else Path.cwd() / ".claude") / "settings.json"
-    if not settings_file.exists():
-        print("Nothing to remove.")
-        return
-    settings = json.loads(settings_file.read_text())
-    entries = settings.get("hooks", {}).get("UserPromptSubmit", [])
-    settings["hooks"]["UserPromptSubmit"] = [e for e in entries if "plain_answers.py" not in json.dumps(e)]
-    settings_file.write_text(json.dumps(settings, indent=2) + "\n")
-    print(f"Turned off in {settings_file}")
+def turn_off() -> list[Path]:
+    """Take our line out of Claude Code's settings, in both places. Other settings are kept."""
+    changed = []
+    for settings_file in settings_files():
+        if not settings_file.exists():
+            continue
+        try:
+            settings = json.loads(settings_file.read_text())
+        except json.JSONDecodeError:
+            continue
+        entries = settings.get("hooks", {}).get("UserPromptSubmit", [])
+        kept = [e for e in entries if "plain_answers.py" not in json.dumps(e)]
+        if len(kept) == len(entries):
+            continue
+        if kept:
+            settings["hooks"]["UserPromptSubmit"] = kept
+        else:                                   # leave no empty leftovers behind
+            del settings["hooks"]["UserPromptSubmit"]
+            if not settings["hooks"]:
+                del settings["hooks"]
+        if settings:
+            settings_file.write_text(json.dumps(settings, indent=2) + "\n")
+        else:
+            settings_file.unlink()
+        changed.append(settings_file)
+    return changed
+
+
+def uninstall() -> None:
+    """Turn it off. Your style and what it learned are kept, so you can turn it on again later."""
+    changed = turn_off()
+    for settings_file in changed:
+        print(f"Turned off in {settings_file}")
+    print("Your style is kept. To delete everything: python3 plain_answers.py remove" if changed else "It was not turned on here.")
+
+
+def remove() -> None:
+    """Remove everything: the line in Claude Code's settings, your style, what it learned, and the tool's copy."""
+    for settings_file in turn_off():
+        print(f"Turned off in {settings_file}")
+    if HOME.exists():
+        shutil.rmtree(HOME)
+        print(f"Deleted {HOME} (your style, its history and the tool's copy)")
+    print("Everything is removed. Restart Claude Code. If you turned it on in other project folders with "
+          "`install --project`, run `remove` in each of those folders too.")
 
 
 def export(tool: str) -> None:
@@ -230,9 +272,11 @@ def main() -> None:
     s.add_argument("--examples", type=int, help="0 only when asked, 1 when they help, 2 always")
     s.add_argument("--tables", choices=["yes", "no"])
     s.add_argument("--language", help="your first language, for example Urdu")
-    for name in ("install", "uninstall"):
-        sub.add_parser(name).add_argument("--global", dest="everywhere", action="store_true",
-                                          help="for every project on this computer, not only this folder")
+    i = sub.add_parser("install", help="turn it on for every project on this computer")
+    i.add_argument("--project", action="store_true", help="only for the project folder you are in (the setting is then a file inside that project, which git can see)")
+    i.add_argument("--global", dest="everywhere", action="store_true", help="the default; kept so older commands still work")
+    sub.add_parser("uninstall", help="turn it off, keep your style")
+    sub.add_parser("remove", help="remove everything, also your style")
     sub.add_parser("show", help="see your style as the AI gets it")
     sub.add_parser("learn", help="teach it by hand").add_argument("message")
     sub.add_parser("history", help="what it learned, and when")
@@ -246,9 +290,11 @@ def main() -> None:
     elif args.command == "setup":
         setup(args)
     elif args.command == "install":
-        install(args.everywhere)
+        install(args.project)
     elif args.command == "uninstall":
-        uninstall(args.everywhere)
+        uninstall()
+    elif args.command == "remove":
+        remove()
     elif args.command == "show":
         print(style(load()))
     elif args.command == "export":

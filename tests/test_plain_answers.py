@@ -90,17 +90,56 @@ def test_undo_takes_back_the_last_change(tmp_path):
     assert "Keep the answer a normal length" in run("show", home=tmp_path).stdout
 
 
-def test_install_adds_one_hook_and_keeps_other_settings(tmp_path):
+def tool(*args, cwd, tmp_path):
+    return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd, capture_output=True, text=True,
+                          env={"PLAIN_ANSWERS_HOME": str(tmp_path / "home"), "PATH": "/usr/bin:/bin", "HOME": str(tmp_path)})
+
+
+def test_install_is_for_the_whole_computer_and_leaves_the_project_untouched(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    for _ in range(2):   # installing twice must not add it twice
+        tool("install", cwd=project, tmp_path=tmp_path)
+    settings = json.loads((tmp_path / ".claude" / "settings.json").read_text())
+    assert len(settings["hooks"]["UserPromptSubmit"]) == 1
+    assert list(project.iterdir()) == []                    # nothing for git to see
+    assert (tmp_path / "home" / "plain_answers.py").exists()
+
+
+def test_install_for_one_project_keeps_that_projects_other_settings(tmp_path):
     project = tmp_path / "project"
     (project / ".claude").mkdir(parents=True)
     (project / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Read"]}}))
-    for _ in range(2):   # installing twice must not add it twice
-        subprocess.run([sys.executable, str(SCRIPT), "install"], cwd=project, capture_output=True, text=True,
-                       env={"PLAIN_ANSWERS_HOME": str(tmp_path / "home"), "PATH": "/usr/bin:/bin", "HOME": str(tmp_path)})
+    tool("install", "--project", cwd=project, tmp_path=tmp_path)
     settings = json.loads((project / ".claude" / "settings.json").read_text())
-    assert settings["permissions"] == {"allow": ["Read"]}
-    assert len(settings["hooks"]["UserPromptSubmit"]) == 1
-    assert (tmp_path / "home" / "plain_answers.py").exists()
+    assert settings["permissions"] == {"allow": ["Read"]} and len(settings["hooks"]["UserPromptSubmit"]) == 1
+    assert not (tmp_path / ".claude" / "settings.json").exists()
+
+
+def test_uninstall_turns_it_off_everywhere_but_keeps_the_style(tmp_path):
+    project = tmp_path / "project"
+    (project / ".claude").mkdir(parents=True)
+    (project / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Read"]}}))
+    tool("install", cwd=project, tmp_path=tmp_path)
+    tool("install", "--project", cwd=project, tmp_path=tmp_path)
+    tool("learn", "too long", cwd=project, tmp_path=tmp_path)
+    tool("uninstall", cwd=project, tmp_path=tmp_path)
+    assert json.loads((project / ".claude" / "settings.json").read_text()) == {"permissions": {"allow": ["Read"]}}
+    assert not (tmp_path / ".claude" / "settings.json").exists()      # it held only our line, so the file is gone
+    assert "Keep the answer short" in tool("show", cwd=project, tmp_path=tmp_path).stdout
+
+
+def test_remove_leaves_nothing_behind(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text(json.dumps({"model": "sonnet", "hooks": {"Stop": [{"hooks": []}]}}))
+    tool("install", cwd=project, tmp_path=tmp_path)
+    tool("learn", "too hard", cwd=project, tmp_path=tmp_path)
+    result = tool("remove", cwd=project, tmp_path=tmp_path)
+    assert "Everything is removed" in result.stdout
+    assert not (tmp_path / "home").exists()
+    assert json.loads((tmp_path / ".claude" / "settings.json").read_text()) == {"model": "sonnet", "hooks": {"Stop": [{"hooks": []}]}}
 
 
 def test_broken_hook_input_still_gives_the_style(tmp_path):
