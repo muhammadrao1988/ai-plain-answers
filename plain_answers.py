@@ -74,7 +74,8 @@ TABLE_ROWS = [None, 8, 5, 4]
 TABLE_COLUMNS = [None, 4, 3, 3]
 CELL_WORDS = 12
 KNOWN_CODES = set("API URL PDF AI OK ID CSV JSON HTML CSS SQL UI PR OS RAM USB GB MB KB TB FAQ CEO CTO HR IT TV USA UK EU "
-                  "HTTP HTTPS SSH CPU GPU PC SMS DNS IP VPN XML YAML README TODO FYI PHP JS TS UTC AM PM NOT AND OR".split())
+                  "HTTP HTTPS SSH CPU GPU PC SMS DNS IP VPN XML YAML README TODO FYI PHP JS TS UTC AM PM NOT AND OR "
+                  "NO YES ON OFF IF IS IN TO DO GO ME WE UP SO AS AT BY HE MY OF IT AN BE THE ALL NEW YOU FOR BUT".split())
 WANTS_ALL = (r"in detail|more details?|full (list|detail|report|answer|table)|(list|show|give|table of|table with)( me)? (all|every|each|everything)"
              r"|one row (per|for) (each|every)?|complete list|whole (list|thing)|step by step|tafseel")
 STATE = HOME / "state.json"
@@ -196,7 +197,10 @@ def check(answer: str, profile: dict) -> list[str]:
         elif cell > CELL_WORDS:
             problems.append(f"A table box holds {cell} words. Put one short fact in each box.")
     if profile["words"] >= 2:
+        # a short code is 2 or 3 capital letters, or capitals with no vowel ("STG", "PRD"). A normal word written
+        # in capitals ("FACT", "DAILY") is not a code.
         codes = sorted({c for c in re.findall(r"\b[A-Z]{2,5}\b", text) if c not in KNOWN_CODES
+                        and (len(c) <= 3 or not re.search(r"[AEIOU]", c))
                         and not re.search(rf"\b{c}\b\s*\(", text) and not re.search(rf"\(\s*{c}\s*\)", text)})
         if len(codes) >= 2:
             problems.append(f"It uses short codes without their meaning: {', '.join(codes[:6])}. Write the full words.")

@@ -182,6 +182,7 @@ def test_short_codes_without_meaning_are_caught_and_explained_ones_pass():
     assert "STG" in pa.check("It is fixed on STG. The PRD column stays empty.", SHORT)[0]
     assert pa.check("It is fixed on staging (STG). The production (PRD) column stays empty.", SHORT) == []
     assert pa.check("Call the API and save the JSON as a CSV file.", SHORT) == []
+    assert pa.check("The banner shows the name FACT BITE DAILY in big letters. DO NOT miss it.", SHORT) == []
 
 
 def test_the_checker_is_off_for_full_detail_and_when_switched_off():
