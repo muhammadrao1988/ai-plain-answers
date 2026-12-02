@@ -41,7 +41,7 @@ When an answer does not work for you, say so in the chat. Your style changes by 
 | You write | What changes |
 |---|---|
 | "too long", "to the point" | Shorter answers |
-| "too hard", "I don't understand", "samajh nahi" | Easier words |
+| "too hard", "I don't understand" | Easier words |
 | "give me an example" | More examples |
 | "explain more" | More detail |
 
