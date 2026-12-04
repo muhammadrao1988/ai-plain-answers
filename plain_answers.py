@@ -57,11 +57,15 @@ SIGNALS = [
      r"|(don'?t|do not|didn'?t|did not|can'?t|cannot) (get|understand|follow)|what are you saying|confus"
      r"|(simple|simpler|easy|easier|plain) (words?|english|language|terms|way)|too much jargon|no jargon"
      r"|samajh (nahi|nhi|nahin)|mushkil|asan (alfaz|lafz|zaban)"),
-    ("shorter", "length", +1,
-     r"too (long|lengthy|wordy)|too much (text|detail|words|information|writing)|(make|keep) it (short|shorter|brief)|\bshorter\b|short answer|to the point"
-     r"|tl;?dr|less (text|detail|words)|mukhtasar"),
+    # "more detail" comes before "shorter": when a message fits both, losing information is the worse mistake.
     ("more detail", "length", -1,
-     r"too (short|brief)|more details?|explain (it )?more|in detail|elaborate|tafseel"),
+     r"too (short|brief)|more details?|explain (it )?more|in detail|elaborate|tafseel"
+     r"|miss(ing|es|ed)? (the |some |any |an? )?(important |key |useful |main )?(information|info|details?|things?|points?|facts?)"
+     r"|(cut|cuts|cutting) (off|out)|left out|leav(e|es|ing) out|(important|key) (information|info|details?) (is|are|was|were) (missing|gone|lost|cut)"),
+    ("shorter", "length", +1,
+     r"too (long|lengthy|wordy)|too much (text|detail|words|information|writing)|(make|keep) it (short|shorter|brief)|\bshorter\b"
+     r"|short answers?,? please|(want|need|give me|prefer)( a| the)? short answers?|to the point"
+     r"|tl;?dr|less (text|detail|words)|mukhtasar"),
     ("fewer examples", "examples", -1, r"\bno examples?\b|without (an )?examples?|skip the examples?"),
     ("more examples", "examples", +1,
      r"(give|show|need|add|want|with)( me| us)?( an| a| some| one)? examples?|\bmisaal\b|\bmisal\b"),
@@ -80,6 +84,14 @@ WANTS_ALL = (r"in detail|more details?|full (list|detail|report|answer|table)|(l
              r"|one row (per|for) (each|every)?|complete list|whole (list|thing)|step by step|tafseel")
 STATE = HOME / "state.json"
 
+# "turn off the short answer plugin" talks about this tool. It is not a wish for shorter answers.
+ABOUT_THE_TOOL = (r"\b(turn(ed|ing)? (it |this |that |the )?(off|on)|switch(ed|ing)? (it |this |that |the )?(off|on)|disable|enable"
+                  r"|uninstall|install|remove|delete|stop|fix|bug)\b.*\b(plugin|tool|hook|checker|limit|plain answers?|short answers?)\b"
+                  r"|\b(plugin|tool|hook|checker|plain answers?|short answers?)\b.*\b(turn(ed|ing)? (it )?(off|on)|disable|uninstall|remove|bug)\b")
+# What must never be cut to make an answer shorter.
+KEEP = ("Short does not mean less true. Never leave out a warning, a risk, a number the person needs, a step they "
+        "must do, a source, or anything that failed or was not checked. Cut repeated words, side remarks and extra "
+        "options instead.")
 MAX_FEEDBACK_WORDS = 25   # a complaint is short; a long message is a task, even if it contains "simple" or "example"
 
 
@@ -110,7 +122,8 @@ def style(profile: dict) -> str:
                   "only the items that need the person. Offer the full list in one short line.",
                   f"- A table has at most {TABLE_ROWS[profile['length']]} rows and {TABLE_COLUMNS[profile['length']]} "
                   "columns, with one fact in each box.",
-                  "- After the answer, add at most one extra part, and at most one question."]
+                  "- After the answer, add at most one extra part, and at most one question.",
+                  "- " + KEEP]
     if profile["words"] >= 2:
         lines.append("- No short codes like \"STG\" or \"PRD\" without their meaning. Write the full words.")
     if profile.get("first_language"):
@@ -124,7 +137,7 @@ def style(profile: dict) -> str:
 def find_signals(message: str) -> list[tuple[str, str, object]]:
     """Which complaints are in this message? Long messages are tasks, not complaints, and are skipped."""
     text = message.lower().strip()
-    if not text or len(text.split()) > MAX_FEEDBACK_WORDS:
+    if not text or len(text.split()) > MAX_FEEDBACK_WORDS or re.search(ABOUT_THE_TOOL, text):
         return []
     found, used = [], set()
     for name, key, change, pattern in SIGNALS:
@@ -153,8 +166,13 @@ def learn(profile: dict, message: str) -> list[str]:
 
 
 def plain(answer: str) -> str:
-    """The answer without code blocks, because code is not something to shorten."""
-    return re.sub(r"```.*?```", " ", answer, flags=re.S)
+    """The answer without code blocks and without its list of sources. Code is not something to shorten, and a
+    source link is proof, not reading."""
+    text = re.sub(r"```.*?```", " ", answer, flags=re.S)
+    lines = [line for line in text.splitlines()
+             if not re.fullmatch(r"\s*(?:[-*]\s*)?(?:\[[^\]]*\]\([^)]*\)|<?https?://\S+>?)\s*", line)
+             and not re.fullmatch(r"\s*\**sources?:?\**:?\s*", line, flags=re.I)]
+    return "\n".join(lines)
 
 
 def tables(answer: str) -> list[tuple[int, int, int]]:
@@ -246,7 +264,8 @@ def stop_hook() -> None:
         print(json.dumps({"decision": "block", "reason":
               "Your answer is too much to read for this person:\n- " + "\n- ".join(problems)
               + "\nWrite the answer again, to replace the one above. Start it with the line \"Shorter:\". Say the "
-                "result and the count first. Show only what needs the person. Do not say sorry and do not talk "
+                "result and the count first. Show only what needs the person. " + KEEP + " If the answer cannot "
+                "fit without losing one of these, keep it and go over the limit. Do not say sorry and do not talk "
                 "about this check."}))
 
 

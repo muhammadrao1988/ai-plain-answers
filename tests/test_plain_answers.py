@@ -233,3 +233,47 @@ def test_install_adds_the_checker_and_remove_takes_both_out(tmp_path):
     assert set(hooks) == {"UserPromptSubmit", "Stop"} and "stop-hook" in json.dumps(hooks["Stop"])
     tool("remove", cwd=project, tmp_path=tmp_path)
     assert not (tmp_path / ".claude" / "settings.json").exists()
+
+
+# --- 2026-12-03: the tool must not hear itself, and must not cut what matters ---
+
+@pytest.mark.parametrize("message", ["turn off short answer plugin", "please disable the plain answers tool",
+                                     "uninstall the short answer hook", "there is a bug in the short answer tool"])
+def test_talking_about_the_tool_is_not_a_complaint(message):
+    assert names(message) == []
+
+
+@pytest.mark.parametrize("message", ["it is missing the important information", "you cut off important details",
+                                     "some key points were left out", "it cuts off the things i need"])
+def test_lost_information_asks_for_more_detail(message):
+    assert names(message) == ["more detail"]
+
+
+def test_lost_information_wins_over_shorter():
+    assert names("it is missing important information, not too long") == ["more detail"]
+
+
+def test_short_answer_request_still_heard():
+    assert names("short answer please") == ["shorter"]
+    assert names("i want a short answer") == ["shorter"]
+
+
+def test_style_says_what_must_stay():
+    profile = {**pa.DEFAULT, "length": 3}
+    assert "Never leave out a warning" in pa.style(profile)
+    assert "Never leave out a warning" not in pa.style({**pa.DEFAULT, "length": 1})
+
+
+def test_sources_are_not_counted():
+    profile = {**pa.DEFAULT, "length": 3}
+    body = " ".join(["word"] * 80)
+    sources = "\n\nSources:\n" + "\n".join(f"- [A long title about a thing number {i}](https://example.com/{i})" for i in range(12))
+    assert pa.check(body + sources, profile) == []
+    assert pa.check(body + " " + " ".join(["word"] * 40), profile) != []
+
+
+def test_rewrite_message_protects_important_facts(tmp_path):
+    (tmp_path / "profile.json").write_text(json.dumps({**pa.DEFAULT, "length": 3}))
+    event = json.dumps({"last_assistant_message": " ".join(["word"] * 200)})
+    reason = json.loads(run("stop-hook", home=tmp_path, stdin=event).stdout)["reason"]
+    assert "Never leave out a warning" in reason and "go over the limit" in reason
