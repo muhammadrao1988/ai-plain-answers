@@ -43,12 +43,16 @@ When an answer does not work for you, say so in the chat. Your style changes by 
 | "too long", "to the point" | Shorter answers |
 | "too hard", "I don't understand" | Easier words |
 | "give me an example" | More examples |
-| "explain more" | More detail |
+| "explain more", "you cut important information" | More detail |
 
 ## It checks every answer
 
 After each answer, plain code measures it. Too many words? A table too big? Short codes like "STG" with no
 meaning? Then Claude must write it again, shorter. One time only.
+
+Short must not mean less true. Some things are never cut: a warning, a risk, a number you need, a step you must
+do, a source, and anything that failed or was not checked. If the answer cannot fit without them, it goes over
+the limit. Source links are not counted as words.
 
 ## Does it work?
 
