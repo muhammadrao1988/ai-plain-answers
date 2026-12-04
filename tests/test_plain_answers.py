@@ -277,3 +277,12 @@ def test_rewrite_message_protects_important_facts(tmp_path):
     event = json.dumps({"last_assistant_message": " ".join(["word"] * 200)})
     reason = json.loads(run("stop-hook", home=tmp_path, stdin=event).stdout)["reason"]
     assert "Never leave out a warning" in reason and "go over the limit" in reason
+
+
+def test_own_word_limit_wins(tmp_path):
+    profile = {**pa.DEFAULT, "length": 2, "word_limit": 400}
+    assert pa.check(" ".join(["word"] * 380), profile) == []
+    assert pa.check(" ".join(["word"] * 600), profile) != []
+    assert pa.check(" ".join(["word"] * 380), {**pa.DEFAULT, "length": 2}) != []
+    run("setup", "--limit", "400", home=tmp_path)
+    assert json.loads((tmp_path / "profile.json").read_text())["word_limit"] == 400
