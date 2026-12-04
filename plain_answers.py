@@ -205,7 +205,7 @@ def check(answer: str, profile: dict) -> list[str]:
     problems = []
     text = plain(answer)
     words = len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’-]*", re.sub(r"[│├┤┌┐└┘┬┴┼─]", " ", text)))
-    limit = WORD_LIMIT[level]
+    limit = profile.get("word_limit") or WORD_LIMIT[level]     # your own number wins over the level's number
     if words > limit * 1.2:
         problems.append(f"It has {words} words. This person wants at most about {limit}.")
     for rows, columns, cell in tables(answer):
@@ -302,7 +302,7 @@ def ask(question: str, options: list[str], default: int) -> int:
 
 def setup(args) -> None:
     profile = load()
-    if args.words is None and args.length is None and args.examples is None and args.check is None and args.language is None and args.tables is None and sys.stdin.isatty():
+    if args.words is None and args.length is None and args.examples is None and args.check is None and args.language is None and args.tables is None and args.limit is None and sys.stdin.isatty():
         print("A few questions. Press Enter to keep the default.")
         profile["words"] = ask("How easy should the words be?",
                                ["Normal", "Easy", "Very easy", "Very easy, with everyday comparisons"], 1)
@@ -321,6 +321,8 @@ def setup(args) -> None:
             profile["first_language"] = args.language
         if args.check is not None:
             profile["check"] = args.check == "yes"
+        if args.limit is not None:                            # 0 takes your own number away again
+            profile["word_limit"] = max(0, args.limit)
     save(profile)
     print(f"\nSaved in {PROFILE}\n\n{style(profile)}")
 
@@ -423,6 +425,7 @@ def main() -> None:
     s.add_argument("--examples", type=int, help="0 only when asked, 1 when they help, 2 always")
     s.add_argument("--tables", choices=["yes", "no"])
     s.add_argument("--language", help="your first language, for example Urdu")
+    s.add_argument("--limit", type=int, help="your own word limit for one answer, for example 400 (0 = use the level's limit)")
     s.add_argument("--check", choices=["yes", "no"], help="make Claude rewrite an answer that is too much to read (default yes)")
     i = sub.add_parser("install", help="turn it on for every project on this computer")
     i.add_argument("--project", action="store_true", help="only for the project folder you are in (the setting is then a file inside that project, which git can see)")

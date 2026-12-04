@@ -54,6 +54,8 @@ Short must not mean less true. Some things are never cut: a warning, a risk, a n
 do, a source, and anything that failed or was not checked. If the answer cannot fit without them, it goes over
 the limit. Source links are not counted as words.
 
+Want your own limit? `python3 plain_answers.py setup --limit 400` sets it to 400 words.
+
 ## Does it work?
 
 The same ten questions, asked to Claude Code without the tool and with it:
